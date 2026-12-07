@@ -3,16 +3,16 @@
     "schemaVersion": 1,
     "model": "text-embedding-3-large",
     "dimensions": 1024,
-    "corpusHash": "sha256:658aec3c6a7250c34ab3c759573fb4821fe6d58b092159205c3919ff0bab003e",
+    "corpusHash": "sha256:2361370c4c5057302bb9f2ba715fc0f0b327ce26a2ae13aec7c938c2500676af",
     "rankingConfigHash": "sha256:95e9fcc0007ef14e4a5c38ee5b226c5909947b384796b02ac565b18f760665c7"
   },
   "posts": {
     "2025-career-in-review": [
       "adventures-claude-code",
       "effective-ai-coding",
+      "designing-personal-ai-systems-book-announcement",
       "building-ai-agents-langgraph-oreilly",
-      "openclaw-experiments",
-      "yale-guest-lecture-february-2025-ai-agents-langgraph"
+      "openclaw-experiments"
     ],
     "adventures-claude-code": [
       "effective-ai-coding",
@@ -37,6 +37,7 @@
     ],
     "building-ai-agents-langgraph-oreilly": [
       "yale-guest-lecture-february-2025-ai-agents-langgraph",
+      "designing-personal-ai-systems-book-announcement",
       "2025-career-in-review",
       "overview-multi-agent-frameworks"
     ],
@@ -50,16 +51,23 @@
       "overview-multi-agent-frameworks"
     ],
     "corrective-rag-langgraph": [
-      "comprehensive-agentic-rag",
       "agentic-rag-query-router-langgraph",
+      "comprehensive-agentic-rag",
       "introduction-to-agentic-rag",
       "overview-multi-agent-frameworks"
     ],
     "deploy-stablelm-models-aws-sagemaker": [],
+    "designing-personal-ai-systems-book-announcement": [
+      "shared-knowledge-base-for-ai-agents",
+      "personal-agents-have-gone-mainstream",
+      "building-ai-agents-langgraph-oreilly",
+      "2025-career-in-review",
+      "effective-ai-coding"
+    ],
     "effective-ai-coding": [
       "adventures-claude-code",
-      "shared-knowledge-base-for-ai-agents",
       "2025-career-in-review",
+      "shared-knowledge-base-for-ai-agents",
       "agentic-workflows-to-agent-harnesses",
       "understanding-mcp"
     ],
@@ -85,11 +93,11 @@
       "effective-ai-coding"
     ],
     "personal-agents-have-gone-mainstream": [
-      "agentic-workflows-to-agent-harnesses",
       "openclaw-experiments",
+      "agentic-workflows-to-agent-harnesses",
+      "designing-personal-ai-systems-book-announcement",
       "sandboxing-an-ai-agent",
-      "shared-knowledge-base-for-ai-agents",
-      "2025-career-in-review"
+      "shared-knowledge-base-for-ai-agents"
     ],
     "product-defensibility-ai-applications": [
       "effective-ai-coding",
@@ -102,20 +110,20 @@
       "agentic-workflows-to-agent-harnesses",
       "personal-agents-have-gone-mainstream",
       "shared-knowledge-base-for-ai-agents",
-      "effective-ai-coding",
-      "openclaw-experiments"
+      "openclaw-experiments",
+      "effective-ai-coding"
     ],
     "shared-knowledge-base-for-ai-agents": [
+      "designing-personal-ai-systems-book-announcement",
       "effective-ai-coding",
       "agentic-workflows-to-agent-harnesses",
       "personal-agents-have-gone-mainstream",
-      "sandboxing-an-ai-agent",
-      "understanding-mcp"
+      "openclaw-experiments"
     ],
     "understanding-mcp": [
       "effective-ai-coding",
-      "overview-multi-agent-frameworks",
       "shared-knowledge-base-for-ai-agents",
+      "overview-multi-agent-frameworks",
       "adventures-claude-code",
       "product-defensibility-ai-applications"
     ],
