@@ -4,13 +4,15 @@ on:
   # Trigger the workflow every time you push to the `main` branch
   # Using a different branch name? Replace `main` with your branch’s name
   push:
-    branches: [ main ]
+    branches: [main]
   # Parts of the site are computed against build time, not read at request time:
-  # src/data/teaching.ts hides course sessions once they have run and badges
-  # talks as upcoming until their date passes, and posts scheduled with a future
-  # pubDatetime stay hidden until a build sees them. On a push-only trigger an
-  # expired session or a stale "upcoming" badge sits there until the next commit
-  # happens to land. A daily rebuild bounds that staleness to 24 hours.
+  # src/data/teaching.ts merges synced O'Reilly sessions from
+  # src/generated/course-sessions.json, hides course sessions once they have
+  # run, and badges talks as upcoming until their date passes, while posts
+  # scheduled with a future pubDatetime stay hidden until a build sees them.
+  # On schedule and manual dispatch, `sync-courses` refreshes upcoming O'Reilly
+  # sessions before the build runs so newly scheduled or moved dates go live
+  # automatically.
   # Cron runs on UTC, which does not observe the Pacific DST shift the sessions
   # are scheduled against. 07:10 UTC is 00:10 PDT but 23:10 PST the day before,
   # so half the year it ran before the Pacific midnight it was aiming past and a
@@ -18,33 +20,76 @@ on:
   # midnight Pacific in both offsets (00:10 PST / 01:10 PDT).
   schedule:
     - cron: "10 8 * * *"
-  # Allows you to run this workflow manually from the Actions tab on GitHub.
+  # Allows you to run this workflow manually from the Actions tab on GitHub
+  # (syncs O'Reilly course dates, builds, and deploys).
   workflow_dispatch:
 
-# Allow this job to clone the repo and create a page deployment
-permissions:
-  contents: read
-  pages: write
-  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: false
 
 jobs:
-  build:
+  sync-courses:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Sync upcoming O'Reilly course sessions
+        run: node scripts/sync-course-sessions.mjs
+      - name: Commit updated schedule if changed
+        run: |
+          if git diff --quiet -- src/generated/course-sessions.json; then
+            echo "No course schedule changes to commit."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add src/generated/course-sessions.json
+          git commit --no-verify -m "chore(teaching): sync O'Reilly course dates"
+          git pull --rebase origin main
+          git push origin HEAD:main
+
+  build:
+    needs: [sync-courses]
+    # Still build and deploy if sync-courses fails (e.g. transient O'Reilly API
+    # outage) using the last committed course-sessions.json, while leaving the
+    # workflow run marked failed so the sync error is surfaced.
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
     steps:
       - name: Checkout your repository using git
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'push' && github.sha || 'main' }}
       - name: Install, build, and upload your site
         uses: withastro/action@v6
         env:
           GA_TRACKING_ID: ${{ secrets.GA_TRACKING_ID }}
         # with:
-          # path: . # The root location of your Astro project inside the repository. (optional)
-          # node-version: 24 # The specific version of Node that should be used to build your site. Defaults to 24. (optional)
-          # package-manager: pnpm@latest # The Node package manager that should be used to install dependencies and build your site. Automatically detected based on your lockfile. (optional)
+        # path: . # The root location of your Astro project inside the repository. (optional)
+        # node-version: 24 # The specific version of Node that should be used to build your site. Defaults to 24. (optional)
+        # package-manager: pnpm@latest # The Node package manager that should be used to install dependencies and build your site. Automatically detected based on your lockfile. (optional)
 
   deploy:
     needs: build
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
     runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}

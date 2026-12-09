@@ -14,10 +14,26 @@
  *
  * Sessions are stored as ISO 8601 with an explicit offset. O'Reilly schedules
  * in Pacific time; writing the offset out means the comparison is unambiguous
- * and no timezone maths happens at render.
+ * and no timezone maths happens at render. Upcoming O'Reilly sittings are
+ * synced into `src/generated/course-sessions.json` by
+ * `scripts/sync-course-sessions.mjs` (run daily in GitHub Actions) and merged
+ * here with any optional manual `sessions` pinned directly on a course.
  */
 
 import { LOCALE } from "@config";
+import courseSessionsData from "../generated/course-sessions.json";
+
+const syncedSessionsBySeries = courseSessionsData.series as Record<
+  string,
+  CourseSession[]
+>;
+
+const OREILLY_SERIES_PATTERN =
+  /^https:\/\/learning\.oreilly\.com\/live-events\/[^/]+\/(\d+)\//;
+
+function oreillySeriesId(url: string): string | null {
+  return OREILLY_SERIES_PATTERN.exec(url)?.[1] ?? null;
+}
 
 export interface CourseSession {
   /** Start of the live session, ISO 8601 with offset. */
@@ -35,7 +51,11 @@ export interface Course {
   summary: string;
   /** Runtime for on-demand courses, e.g. "3 hours". */
   duration?: string;
-  /** Scheduled sittings for live courses. Past ones are filtered at build. */
+  /**
+   * Optional manual sittings for live courses (e.g. before O'Reilly publishes
+   * them). Merged with synced O'Reilly dates from `course-sessions.json`, and
+   * past ones are filtered at build.
+   */
   sessions?: CourseSession[];
 }
 
@@ -95,11 +115,6 @@ export const COURSES: Course[] = [
     format: "live",
     summary:
       "Building retrieval systems that reason about what they retrieve, using agentic workflows.",
-    sessions: [
-      { start: "2026-07-09T21:00:00-07:00", end: "2026-07-10T01:00:00-07:00" },
-      { start: "2026-08-27T09:00:00-07:00", end: "2026-08-27T13:00:00-07:00" },
-      { start: "2026-09-30T17:00:00-07:00", end: "2026-09-30T21:00:00-07:00" },
-    ],
   },
   {
     title: "Building Integrated AI Agents with OpenClaw",
@@ -107,10 +122,6 @@ export const COURSES: Course[] = [
     format: "live",
     summary:
       "Self-hosting a personal AI agent: OpenClaw's architecture, deployment, and what it can automate.",
-    sessions: [
-      { start: "2026-08-25T08:00:00-07:00", end: "2026-08-25T12:00:00-07:00" },
-      { start: "2026-10-28T09:00:00-07:00", end: "2026-10-28T14:00:00-07:00" },
-    ],
   },
   {
     title: "Getting Started with Claude Agent SDK",
@@ -118,10 +129,6 @@ export const COURSES: Course[] = [
     format: "live",
     summary:
       "Building agents on the Claude Agent SDK, from first tool call to a working harness.",
-    sessions: [
-      { start: "2026-08-26T09:00:00-07:00", end: "2026-08-26T13:00:00-07:00" },
-      { start: "2026-10-19T09:00:00-07:00", end: "2026-10-19T13:00:00-07:00" },
-    ],
   },
   {
     title: "Sandboxing an AI Agent",
@@ -129,9 +136,6 @@ export const COURSES: Course[] = [
     format: "live",
     summary:
       "Threat-modeling agent workloads and choosing the right isolation tier, from process restrictions and containers to userspace kernels and microVMs.",
-    sessions: [
-      { start: "2026-09-24T07:00:00-07:00", end: "2026-09-24T09:00:00-07:00" },
-    ],
   },
   {
     title: "Designing Agent Fleets",
@@ -139,9 +143,6 @@ export const COURSES: Course[] = [
     format: "live",
     summary:
       "Designing the control plane for agent workers: durable runs, queues, scheduling, verification, operational signals, and spend.",
-    sessions: [
-      { start: "2026-09-28T07:00:00-07:00", end: "2026-09-28T09:00:00-07:00" },
-    ],
   },
   {
     title: "Harness Engineering for Computer Use",
@@ -149,9 +150,6 @@ export const COURSES: Course[] = [
     format: "live",
     summary:
       "Building the computer half of an agent harness: screenshot economics, coordinate grounding, context management, and a real cloud desktop.",
-    sessions: [
-      { start: "2026-10-23T07:00:00-07:00", end: "2026-10-23T09:00:00-07:00" },
-    ],
   },
   {
     title: "Harness Engineering for Browser Agents",
@@ -159,9 +157,6 @@ export const COURSES: Course[] = [
     format: "live",
     summary:
       "Building a browser-agent harness with CDP, including perception, actions, verification, recovery, guardrails, and session isolation.",
-    sessions: [
-      { start: "2026-10-16T07:00:00-07:00", end: "2026-10-16T09:00:00-07:00" },
-    ],
   },
 ];
 
@@ -237,18 +232,34 @@ export const MENTORSHIP: Mentorship[] = [
   },
 ];
 
+/** Combine synced O'Reilly sittings with any manual sittings on the course. */
+function allSessions(course: Course): CourseSession[] {
+  const seriesId = oreillySeriesId(course.url);
+  const synced = seriesId ? (syncedSessionsBySeries[seriesId] ?? []) : [];
+  const manual = course.sessions ?? [];
+  if (manual.length === 0) return synced;
+  if (synced.length === 0) return manual;
+
+  const deduped = new Map<string, CourseSession>();
+  for (const session of [...synced, ...manual]) {
+    const key = `${new Date(session.start).getTime()}|${new Date(session.end).getTime()}`;
+    deduped.set(key, session);
+  }
+  return [...deduped.values()];
+}
+
 /**
  * Sessions still ahead of `now`, soonest first. Called at build time, so "now"
- * is the deploy — the site rebuilds on every push, which is close enough for a
- * schedule that changes a few times a year.
+ * is the deploy — the daily workflow syncs O'Reilly dates and rebuilds so
+ * newly scheduled sessions appear and past ones drop off automatically.
  */
 export function upcomingSessions(
   course: Course,
   now: Date = new Date()
 ): CourseSession[] {
-  return (course.sessions ?? [])
+  return allSessions(course)
     .filter(session => new Date(session.start) > now)
-    .sort((a, b) => a.start.localeCompare(b.start));
+    .sort((a, b) => new Date(a.start).getTime() - new Date(b.start).getTime());
 }
 
 /** The next date to advertise for a course, or null for on-demand/expired. */
@@ -305,7 +316,11 @@ export function coursesByNextSession(
   return courses
     .map((course, index) => ({ course, index, next: nextSession(course, now) }))
     .sort((a, b) => {
-      if (a.next && b.next) return a.next.start.localeCompare(b.next.start);
+      if (a.next && b.next) {
+        return (
+          new Date(a.next.start).getTime() - new Date(b.next.start).getTime()
+        );
+      }
       if (a.next) return -1;
       if (b.next) return 1;
       return a.index - b.index;
