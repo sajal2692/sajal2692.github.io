@@ -13,6 +13,7 @@
     "related:generate": "node --env-file-if-exists=.env scripts/related-posts.mjs generate",
     "related:force": "node --env-file-if-exists=.env scripts/related-posts.mjs generate --force",
     "related:report": "node --env-file-if-exists=.env scripts/related-posts.mjs report",
+    "courses:sync": "node scripts/sync-course-sessions.mjs",
     "katex:vendor": "node scripts/vendor-katex.mjs",
     "katex:check": "node scripts/vendor-katex.mjs check",
     "format:check": "prettier --plugin-search-dir=. --check .",

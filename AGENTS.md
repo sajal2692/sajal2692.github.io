@@ -37,6 +37,9 @@ npm run related:check    # Verify src/generated/related-posts.json is current (p
 npm run related:force    # Discard the embedding cache and re-embed everything
 npm run related:report   # Write per-pair calibration report to .cache/related-posts/report.json
 
+# Course schedule sync
+npm run courses:sync # Fetch upcoming O'Reilly live course dates into src/generated/course-sessions.json
+
 # KaTeX
 npm run katex:vendor # Re-copy the stylesheet + woff2 faces from the installed katex into public/katex
 npm run katex:check  # Verify public/katex matches the installed version (runs in build)
@@ -134,7 +137,7 @@ There is no `Posts.astro` or `AboutLayout.astro`: the archive is `src/pages/post
 - `Tag.astro`: Tag display component
 
 **Data:**
-- `src/data/teaching.ts`: The single source of truth for courses, talks and mentoring. Session visibility is computed against build time, so the site needs a scheduled rebuild for expiries to take effect (see the deploy workflow's `schedule` trigger)
+- `src/data/teaching.ts`: The single source of truth for courses, talks and mentoring. Upcoming O'Reilly live course sessions are synced into `src/generated/course-sessions.json` by `scripts/sync-course-sessions.mjs` (from O'Reilly's public `/api/v1/live-events/` endpoint, matched by series ID in each course's URL) and merged with any optional manual `sessions` on a course. The daily `deploy.yml` schedule (08:10 UTC) and `workflow_dispatch` run `sync-courses` before building, committing `course-sessions.json` back to `main` only when dates change and rebuilding immediately so new dates appear and expired ones drop off automatically
 
 ## Important Notes
 
@@ -153,7 +156,10 @@ GA4 loads as a plain async main-thread script in `Layout.astro`, gated on the bu
 - Off-production hostnames log the payload via `console.debug("[link_click]", ...)` instead of sending — click through pages in the dev server to verify
 - Query from the terminal with the `ga4` CLI (see `.claude/skills/ga4-cli`), e.g. `ga4 report -m eventCount -d customEvent:link_section -f 'eventName==link_click' -r 28d`
 
-### KaTeX (math rendering)
+### Course schedule sync
+npm run courses:sync # Fetch upcoming O'Reilly live course dates into src/generated/course-sessions.json
+
+# KaTeX (math rendering)
 
 The stylesheet is self-hosted at `/katex/katex.min.css` and loaded **only on
 posts that contain math** — `remarkDetectMath` reads the parsed tree and sets
